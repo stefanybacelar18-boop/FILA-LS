@@ -64,6 +64,11 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 app.use(gzipJson);
+// Anexos abrem com ?token=… — não gravar o token de login no log.
+morgan.token('url', (req) => {
+  const url = (req as express.Request).originalUrl || req.url || '';
+  return url.replace(/([?&]token=)[^&]*/gi, '$1***');
+});
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 app.get('/api/health', async (_req, res) => {
