@@ -182,11 +182,18 @@ function processarMinutas(minutas: MinutaRow[], today: string) {
 // ── FrotaTMS API ───────────────────────────────────────────────────────────
 
 async function frotatmsExpedidas(today: string): Promise<{ total: number; count: number }> {
+  // Usuário de consulta do FrotaTMS — definido nas variáveis de ambiente do Vercel.
+  const email = process.env.FROTATMS_EMAIL?.trim();
+  const password = process.env.FROTATMS_PASSWORD;
+  if (!email || !password) {
+    console.warn("automacao-volu: FROTATMS_EMAIL/FROTATMS_PASSWORD não definidos — expedidas = 0");
+    return { total: 0, count: 0 };
+  }
   try {
     const loginResp = await fetch(`${FROTATMS_URL}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "lsl@.com", password: "lsl123" }),
+      body: JSON.stringify({ email, password }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!loginResp.ok) return { total: 0, count: 0 };

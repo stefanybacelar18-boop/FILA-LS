@@ -78,8 +78,9 @@ def carregar_config() -> dict:
 
     return {
         "frotatms_url":    cfg.get("frotatms", "url",      fallback="https://frota-tms.onrender.com"),
-        "frotatms_email":  cfg.get("frotatms", "email",    fallback="lsl@.com"),
-        "frotatms_senha":  cfg.get("frotatms", "senha",    fallback="lsl123"),
+        # Login do FrotaTMS: preencha no config.ini desta máquina (não fica no GitHub).
+        "frotatms_email":  cfg.get("frotatms", "email",    fallback="").strip(),
+        "frotatms_senha":  cfg.get("frotatms", "senha",    fallback="").strip(),
         "pasta_chronus":   cfg.get("caminhos", "chronus",  fallback=str(PASTA_SCRIPT)),
         "arquivo_volu":    cfg.get("caminhos", "volu",     fallback=""),
         "dias_transit":    int(cfg.get("regras", "dias_transito_belem", fallback="5")),
@@ -747,7 +748,13 @@ def main():
         print("  Execute: pip install requests")
     else:
         print(f"  Conectando a {cfg['frotatms_url']} ...")
-        token = frotatms_login(cfg["frotatms_url"], cfg["frotatms_email"], cfg["frotatms_senha"])
+        if not cfg["frotatms_email"] or not cfg["frotatms_senha"]:
+            print("  E-mail/senha do FrotaTMS vazios no config.ini (seção [frotatms]).")
+        token = (
+            frotatms_login(cfg["frotatms_url"], cfg["frotatms_email"], cfg["frotatms_senha"])
+            if cfg["frotatms_email"] and cfg["frotatms_senha"]
+            else None
+        )
         if token:
             print("  Login OK.")
             motos_expedidas, viagens_frota = frotatms_motos_expedidas(
