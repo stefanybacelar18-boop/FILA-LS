@@ -17,9 +17,16 @@ const FIND_OPS = new Set([
   'findUniqueOrThrow',
 ]);
 
-const base = new PrismaClient(
-  datasourceUrl ? { datasources: { db: { url: datasourceUrl } } } : undefined,
-);
+/**
+ * Cada ida ao banco (Render ↔ Supabase SP) leva ~300 ms; o padrão do Prisma (5 s por
+ * transação) estourava ao abrir viagem do Chronus ("Transaction already closed").
+ */
+export const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
+
+const base = new PrismaClient({
+  ...(datasourceUrl ? { datasources: { db: { url: datasourceUrl } } } : {}),
+  transactionOptions: TRANSACTION_OPTIONS,
+});
 
 /**
  * No Postgres (Render↔Supabase SP) cada `include` virava várias idas ao banco (~300 ms cada).

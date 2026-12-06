@@ -6,8 +6,10 @@ import { authenticate, authorize, signToken, AuthRequest } from '../middleware/a
 import { audit } from '../services/audit';
 import { Role } from '../types/enums';
 import { paramId } from '../utils/params';
+import { clientIp, createLoginLimiter } from '../lib/login-limiter';
 
 const router = Router();
+const loginLimiter = createLoginLimiter();
 
 const loginSchema = z.object({
   // Aceita e-mail curto de demo (ex.: a@a.com) ou legado
@@ -20,11 +22,25 @@ router.post('/login', async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos' });
 
   const email = parsed.data.email.trim().toLowerCase();
+  const limitKey = `${clientIp(req.headers, req.socket.remoteAddress)}|${email}`;
+  if (loginLimiter.isBlocked(limitKey)) {
+    return res
+      .status(429)
+      .json({ error: 'Muitas tentativas de login. Aguarde 15 minutos e tente de novo.' });
+  }
+
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.active) return res.status(401).json({ error: 'Credenciais inválidas' });
+  if (!user || !user.active) {
+    loginLimiter.registerFailure(limitKey);
+    return res.status(401).json({ error: 'Credenciais inválidas' });
+  }
 
   const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
-  if (!ok) return res.status(401).json({ error: 'Credenciais inválidas' });
+  if (!ok) {
+    loginLimiter.registerFailure(limitKey);
+    return res.status(401).json({ error: 'Credenciais inválidas' });
+  }
+  loginLimiter.reset(limitKey);
 
   const token = signToken({
     id: user.id,
