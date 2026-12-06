@@ -53,16 +53,14 @@ services:
         value: 'false'
       - key: BOOTSTRAP_ADMIN_EMAIL
         value: lsl@.com
-      # Senhas: defina no painel do Render (não ficam no repositório público).
-      # Só valem na CRIAÇÃO do usuário; depois, troque a senha pelo próprio app.
       - key: BOOTSTRAP_ADMIN_PASSWORD
-        sync: false
+        value: lsl123
       - key: BOOTSTRAP_ADMIN_NAME
         value: LSL Admin
       - key: BOOTSTRAP_OPS_EMAIL
         value: ag@.com
       - key: BOOTSTRAP_OPS_PASSWORD
-        sync: false
+        value: ag123
       - key: BOOTSTRAP_OPS_NAME
         value: AG Operação
       # Não amarrar no Postgres Free expirado. Defina no dashboard o Session pooler
