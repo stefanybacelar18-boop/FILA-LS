@@ -58,8 +58,8 @@ O script gera dois arquivos na mesma pasta:
 ```ini
 [frotatms]
 url   = https://frota-tms.onrender.com
-email = lsl@.com
-senha = lsl123
+email = (usuário de consulta da automação)
+senha = (senha desse usuário — não coloque no GitHub)
 
 [caminhos]
 ; Deixe vazio para usar a pasta do script
