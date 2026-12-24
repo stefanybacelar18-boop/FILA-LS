@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Role } from '../types/enums';
 import { prisma } from '../lib/prisma';
 import { authenticate, AuthRequest } from '../middleware/auth';
+import { cargoLookupFilter } from '../lib/cargo-lookup';
 import {
   filterPlatesForRole,
   isDriverHiddenFromOperator,
@@ -66,6 +67,28 @@ router.get('/', async (req: AuthRequest, res) => {
     }),
   ]);
 
+  const cargoFilter = cargoLookupFilter(q);
+  const [cargo, dock] = await Promise.all([
+    cargoFilter
+      ? prisma.cargoItem.findMany({
+          where: cargoFilter.invoiceKey
+            ? { OR: [{ chassis: cargoFilter.chassis }, { invoiceKey: cargoFilter.invoiceKey }] }
+            : { chassis: cargoFilter.chassis },
+          select: { id: true, chassis: true, invoiceNumber: true, route: { select: { name: true } } },
+          take: 8,
+        })
+      : [],
+    isAdmin
+      ? prisma.dockEntry.findMany({
+          where: {
+            OR: [{ minuta: { contains: q } }, { tractorPlate: { contains: q } }, { driverName: { contains: q } }],
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 8,
+        })
+      : [],
+  ]);
+
   const visibleVehicles = filterPlatesForRole(role, vehicles).slice(0, 8);
   const visibleTrips = trips
     .filter((t) => {
@@ -77,6 +100,20 @@ router.get('/', async (req: AuthRequest, res) => {
     .slice(0, 8);
 
   const results = [
+    ...cargo.map((c) => ({
+      type: 'carga' as const,
+      id: c.id,
+      title: c.chassis,
+      subtitle: `NF ${c.invoiceNumber || 'não informada'} · ${c.route.name}`,
+      href: `/chassi?q=${encodeURIComponent(c.chassis)}`,
+    })),
+    ...dock.map((d) => ({
+      type: 'doca' as const,
+      id: d.id,
+      title: `Minuta ${d.minuta}`,
+      subtitle: `${d.tractorPlate} · ${d.driverName} · ${d.carrier}`,
+      href: '/docas',
+    })),
     ...visibleVehicles.map((v) => ({
       type: 'placa' as const,
       id: v.id,

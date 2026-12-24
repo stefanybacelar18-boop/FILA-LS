@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, authorize, type AuthRequest } from '../middleware/auth';
 import { Role } from '../types/enums';
+import { clientIp } from '../lib/client-ip';
 import { paramId } from '../utils/params';
 import {
   DOCK_ACTIONS,
@@ -63,7 +64,7 @@ const actionSchema = z.object({
 function limiter(max: number, windowMs: number) {
   const hits = new Map<string, { n: number; resetAt: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = clientIp(req.headers, req.socket.remoteAddress);
     const now = Date.now();
     if (hits.size > 5000) for (const [key, hit] of hits) if (now > hit.resetAt) hits.delete(key);
     const hit = hits.get(ip);

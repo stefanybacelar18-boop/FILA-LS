@@ -23,6 +23,10 @@ router.get('/', async (req: AuthRequest, res) => {
   const payrollPeriod = payrollPeriodForDate(today);
   const showPernoites = req.user?.role === Role.ADMIN || req.user?.role === Role.CONSULTA;
 
+  // A Operação (AG) não vê a frota LSL em nenhuma tela; aqui também não.
+  const visibleVehicle = req.user?.role === Role.OPERACAO ? { owner: { not: 'LSL' } } : {};
+  const visibleTrip = { vehicle: visibleVehicle };
+
   const [
     availableForRoutes,
     emViagem,
@@ -38,18 +42,20 @@ router.get('/', async (req: AuthRequest, res) => {
   ] = await Promise.all([
     prisma.vehicle.count({
       where: {
+        ...visibleVehicle,
         active: true,
         status: VehicleStatus.DISPONIVEL,
         trips: { none: { status: { in: [TripStatus.EM_ANDAMENTO, TripStatus.ATRASADO] } } },
       },
     }),
-    prisma.vehicle.count({ where: { status: VehicleStatus.EM_VIAGEM } }),
+    prisma.vehicle.count({ where: { ...visibleVehicle, status: VehicleStatus.EM_VIAGEM } }),
     prisma.trip.findMany({
-      where: { status: { in: [TripStatus.EM_ANDAMENTO, TripStatus.ATRASADO] } },
+      where: { ...visibleTrip, status: { in: [TripStatus.EM_ANDAMENTO, TripStatus.ATRASADO] } },
       select: { expectedReturn: true, returnedAt: true, delayReason: true },
     }),
     prisma.trip.findMany({
       where: {
+        ...visibleTrip,
         departureAt: { gte: rankingSince },
         status: { not: TripStatus.CANCELADO },
       },
@@ -66,13 +72,13 @@ router.get('/', async (req: AuthRequest, res) => {
     }),
     prisma.trip.groupBy({
       by: ['vehicleId'],
-      where: { departureAt: { gte: rankingSince } },
+      where: { ...visibleTrip, departureAt: { gte: rankingSince } },
       _count: { id: true },
       orderBy: { _count: { id: 'desc' } },
       take: RANKING_LIMIT,
     }),
     prisma.trip.findMany({
-      where: { departureAt: { gte: chartSince } },
+      where: { ...visibleTrip, departureAt: { gte: chartSince } },
       select: { departureAt: true },
     }),
     prisma.route.count({

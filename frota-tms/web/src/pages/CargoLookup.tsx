@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -20,8 +21,9 @@ type CargoMatch = {
 }
 
 export function CargoLookup() {
-  const [draft, setDraft] = useState('')
-  const [q, setQ] = useState('')
+  const [params, setParams] = useSearchParams()
+  const q = params.get('q') ?? ''
+  const [draft, setDraft] = useState(q)
 
   const query = useQuery({
     queryKey: ['cargo-lookup', q],
@@ -32,7 +34,7 @@ export function CargoLookup() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    setQ(draft.trim())
+    setParams({ q: draft.trim() })
   }
 
   const errorMessage =

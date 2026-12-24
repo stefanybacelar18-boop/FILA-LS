@@ -21,3 +21,16 @@ export function normalizeRouteDateInput(value: string | Date): Date {
   const raw = typeof value === 'string' ? value : value.toISOString();
   return new Date(`${raw.slice(0, 10)}T12:00:00.000Z`);
 }
+
+/** Filtro "De / Até" das telas: os dois dias entram inteiros. Sem data válida, devolve undefined. */
+export function operationalDateRange(from?: unknown, to?: unknown): { gte?: Date; lte?: Date } | undefined {
+  const bound = (value: unknown, time: string) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined;
+    const date = parseOperationalDateTime(value, time);
+    return Number.isNaN(date.getTime()) ? undefined : date;
+  };
+  const gte = bound(from, '00:00:00');
+  const lte = bound(to, '23:59:59.999');
+  if (!gte && !lte) return undefined;
+  return { ...(gte ? { gte } : {}), ...(lte ? { lte } : {}) };
+}

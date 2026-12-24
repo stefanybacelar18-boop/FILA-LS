@@ -45,54 +45,68 @@ function loadJson<T>(filename: string): T {
 }
 
 /**
- * Garante usuários de produção (upsert).
+ * Senha inicial de um usuário de bootstrap.
+ * Em produção vem só da variável de ambiente (nada fixo no código, que é público).
+ * Em dev/teste usa a senha local de sempre.
+ */
+export function bootstrapPassword(envValue: string | undefined, devFallback: string): string | null {
+  const value = envValue?.trim();
+  if (value) return value;
+  return process.env.NODE_ENV === 'production' ? null : devFallback;
+}
+
+/**
+ * Garante os usuários de produção.
  * Padrão: lsl@.com (Admin) e ag@.com (Operação).
+ *
+ * A senha só é definida quando o usuário é CRIADO. Se ele já existe, a senha
+ * do banco é mantida — assim uma troca de senha feita no app não volta a cada
+ * reinício do servidor.
  */
 export async function ensureBootstrapUsers(prisma: PrismaClient): Promise<void> {
-  const adminEmail = (process.env.BOOTSTRAP_ADMIN_EMAIL || 'lsl@.com').trim().toLowerCase();
-  const adminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'lsl123';
-  const adminName = process.env.BOOTSTRAP_ADMIN_NAME || 'LSL Admin';
-
-  const opsEmail = (process.env.BOOTSTRAP_OPS_EMAIL || 'ag@.com').trim().toLowerCase();
-  const opsPassword = process.env.BOOTSTRAP_OPS_PASSWORD || 'ag123';
-  const opsName = process.env.BOOTSTRAP_OPS_NAME || 'AG Operação';
-
-  const adminHash = await bcrypt.hash(adminPassword, 10);
-  const opsHash = await bcrypt.hash(opsPassword, 10);
-
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    create: {
-      name: adminName,
-      email: adminEmail,
-      passwordHash: adminHash,
+  const users = [
+    {
+      email: (process.env.BOOTSTRAP_ADMIN_EMAIL || 'lsl@.com').trim().toLowerCase(),
+      password: bootstrapPassword(process.env.BOOTSTRAP_ADMIN_PASSWORD, 'lsl123'),
+      name: process.env.BOOTSTRAP_ADMIN_NAME || 'LSL Admin',
       role: Role.ADMIN,
-      active: true,
     },
-    update: {
-      name: adminName,
-      passwordHash: adminHash,
-      role: Role.ADMIN,
-      active: true,
+    {
+      email: (process.env.BOOTSTRAP_OPS_EMAIL || 'ag@.com').trim().toLowerCase(),
+      password: bootstrapPassword(process.env.BOOTSTRAP_OPS_PASSWORD, 'ag123'),
+      name: process.env.BOOTSTRAP_OPS_NAME || 'AG Operação',
+      role: Role.OPERACAO,
     },
-  });
+  ];
 
-  await prisma.user.upsert({
-    where: { email: opsEmail },
-    create: {
-      name: opsName,
-      email: opsEmail,
-      passwordHash: opsHash,
-      role: Role.OPERACAO,
-      active: true,
-    },
-    update: {
-      name: opsName,
-      passwordHash: opsHash,
-      role: Role.OPERACAO,
-      active: true,
-    },
-  });
+  for (const u of users) {
+    const existing = await prisma.user.findUnique({ where: { email: u.email }, select: { id: true } });
+    if (existing) {
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: { name: u.name, role: u.role, active: true },
+      });
+      continue;
+    }
+    if (!u.password) {
+      console.warn(
+        `Usuário ${u.email} não existe e não há senha inicial definida no ambiente — não foi criado.`,
+      );
+      continue;
+    }
+    await prisma.user.create({
+      data: {
+        name: u.name,
+        email: u.email,
+        passwordHash: await bcrypt.hash(u.password, 10),
+        role: u.role,
+        active: true,
+      },
+    });
+  }
+
+  const adminEmail = users[0].email;
+  const opsEmail = users[1].email;
 
   // Desativa logins antigos de bootstrap/demo (se existirem)
   const legacy = [

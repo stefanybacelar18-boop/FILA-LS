@@ -71,8 +71,9 @@ Backup:
 3. Clique **Apply** / Deploy.  
 4. Aguarde o build (~5–10 min) e abra a URL `https://frota-tms.onrender.com`.  
 5. **Login produção:**  
-   - Admin (LSL): `lsl@.com` / `lsl123`  
-   - Operação (AG): `ag@.com` / `ag123`  
+   - Admin (LSL): `lsl@.com`  
+   - Operação (AG): `ag@.com`  
+   - As senhas iniciais vêm de `BOOTSTRAP_ADMIN_PASSWORD` / `BOOTSTRAP_OPS_PASSWORD` no painel do Render (não ficam no repositório).  
 6. Confirme que o FilaDock (`https://fila-lsl.vercel.app`) segue normal.
 
 > Alternativa manual: New → Blueprint → Path `frota-tms/render.yaml`.  

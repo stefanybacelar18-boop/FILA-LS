@@ -3,6 +3,7 @@ import { Role } from '../types/enums';
 import { prisma } from '../lib/prisma';
 import { authenticate, authorize, type AuthRequest } from '../middleware/auth';
 import { paramId } from '../utils/params';
+import { operationalDateRange } from '../utils/timezone';
 import { vehicleColor, isOverdue } from '../utils/status';
 import {
   filterTripsForRole,
@@ -70,11 +71,8 @@ router.get('/trips', async (req: AuthRequest, res) => {
   const where: Record<string, unknown> = {};
   if (dealershipId) where.dealershipId = String(dealershipId);
   if (userId) where.assignedById = String(userId);
-  if (from || to) {
-    where.departureAt = {};
-    if (from) (where.departureAt as Record<string, Date>).gte = new Date(String(from));
-    if (to) (where.departureAt as Record<string, Date>).lte = new Date(String(to));
-  }
+  const period = operationalDateRange(from, to);
+  if (period) where.departureAt = period;
   if (vehicleType || plate) {
     where.vehicle = {};
     if (vehicleType) (where.vehicle as Record<string, string>).type = String(vehicleType);

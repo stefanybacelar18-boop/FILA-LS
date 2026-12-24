@@ -4,6 +4,8 @@ import path from 'path';
 import { prisma } from '../lib/prisma';
 import type { AuthRequest } from '../middleware/auth';
 import { resolveAuthUserFromToken } from '../lib/token';
+import { filterTripsForRole } from '../data/operatorVisibility';
+import { escapeHtml } from '../utils/html';
 import { paramId } from '../utils/params';
 
 const router = Router();
@@ -20,7 +22,7 @@ async function resolveUser(req: AuthRequest) {
 }
 
 function sendMissing(res: Response, filename: string) {
-  const label = `/uploads/trip-evidence/${filename}`;
+  const label = escapeHtml(`/uploads/trip-evidence/${filename}`);
   res
     .status(404)
     .type('html')
@@ -34,8 +36,10 @@ router.get('/:id', async (req: AuthRequest, res) => {
   const user = await resolveUser(req);
   if (!user) return res.status(401).json({ error: 'Não autenticado' });
 
-  const evidence = await prisma.tripEvidence.findUnique({ where: { id: paramId(req) } });
-  if (!evidence) return sendMissing(res, paramId(req));
+  const evidence = await prisma.tripEvidence.findUnique({ where: { id: paramId(req) },
+    include: { trip: { select: { driverName: true, vehicle: { select: { plate: true, owner: true } } } } },
+  });
+  if (!evidence || filterTripsForRole(user.role, [evidence.trip]).length === 0) return sendMissing(res, paramId(req));
 
   let buffer: Buffer | null = evidence.content ? Buffer.from(evidence.content) : null;
   if (!buffer || buffer.length === 0) {

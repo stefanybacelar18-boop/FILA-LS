@@ -77,6 +77,8 @@ export const searchTypeLabels: Record<string, string> = {
   produto: 'Produto',
   motorista: 'Motorista',
   roteiro: 'Roteiro',
+  carga: 'Chassi',
+  doca: 'Doca',
 }
 
 /** Motivos comuns para a empresa terceira justificar atraso / indisponibilidade */

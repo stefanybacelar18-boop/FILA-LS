@@ -8,7 +8,8 @@ import { daysUntilExpiry } from '../utils/status';
 import { format } from 'date-fns';
 import { fetchLslPernoitesForPeriod } from '../lib/pernoite-service';
 import { payrollPeriodOffset } from '../utils/pernoite';
-import { filterPlatesForRole, plateOwner } from '../data/operatorVisibility';
+import { operationalDateRange, operationalTodayKey } from '../utils/timezone';
+import { filterPlatesForRole, filterTripsForRole, plateOwner } from '../data/operatorVisibility';
 import { VehicleStatus } from '../types/enums';
 import {
   buildMaintenanceCycles,
@@ -20,25 +21,33 @@ import {
 const router = Router();
 router.use(authenticate);
 
-async function fleetRows() {
-  return prisma.vehicle.findMany({ orderBy: { plate: 'asc' } });
+async function fleetRows(role?: string) {
+  return filterPlatesForRole(role, await prisma.vehicle.findMany({ orderBy: { plate: 'asc' } }));
 }
 
-async function tripRows(from?: string, to?: string) {
+async function tripRows(role: string | undefined, type: string, from?: unknown, to?: unknown) {
+  if (type === 'diario') from = to = operationalTodayKey();
   const where: Record<string, unknown> = {};
-  if (from || to) {
-    where.departureAt = {};
-    if (from) (where.departureAt as Record<string, Date>).gte = new Date(from);
-    if (to) (where.departureAt as Record<string, Date>).lte = new Date(to);
-  }
-  return prisma.trip.findMany({
+  const period = operationalDateRange(from, to);
+  if (period) where.departureAt = period;
+  const trips = await prisma.trip.findMany({
     where,
     include: { vehicle: true, dealership: true, assignedBy: true },
     orderBy: { departureAt: 'desc' },
   });
+  return filterTripsForRole(role, trips);
 }
 
 const SENSITIVE_REPORT_TYPES = new Set(['pernoites-lsl']);
+const PDF_REPORT_TYPES = new Set([
+  'frota',
+  'disponiveis',
+  'produtos',
+  'viagens',
+  'diario',
+  'periodo',
+  'concessionarias',
+]);
 const OPERATION_REPORT_TYPES = new Set(['manutencao']);
 
 const VEHICLE_TYPE_LABELS: Record<string, string> = {
@@ -81,7 +90,7 @@ router.get('/excel/:type', async (req: AuthRequest, res) => {
   const ws = wb.addWorksheet('Relatório');
 
   if (type === 'frota' || type === 'disponiveis') {
-    let vehicles = await fleetRows();
+    let vehicles = await fleetRows(req.user?.role);
     if (type === 'disponiveis') vehicles = vehicles.filter((v) => v.status === 'DISPONIVEL');
     ws.columns = [
       { header: 'Placa', key: 'plate', width: 12 },
@@ -95,10 +104,7 @@ router.get('/excel/:type', async (req: AuthRequest, res) => {
     ];
     vehicles.forEach((v) => ws.addRow(v));
   } else if (type === 'viagens' || type === 'diario' || type === 'periodo') {
-    const trips = await tripRows(
-      type === 'diario' ? format(new Date(), 'yyyy-MM-dd') : (from as string | undefined),
-      type === 'diario' ? format(new Date(), 'yyyy-MM-dd') + 'T23:59:59' : (to as string | undefined)
-    );
+    const trips = await tripRows(req.user?.role, type, from, to);
     ws.columns = [
       { header: 'Placa', key: 'plate', width: 12 },
       { header: 'Concessionária', key: 'dealership', width: 24 },
@@ -219,8 +225,7 @@ router.get('/excel/:type', async (req: AuthRequest, res) => {
   } else if (type === 'manutencao') {
     wb.removeWorksheet(ws.id);
 
-    const historyFrom = from ? new Date(String(from)) : undefined;
-    const historyTo = to ? new Date(String(to) + 'T23:59:59') : undefined;
+    const { gte: historyFrom, lte: historyTo } = operationalDateRange(from, to) ?? {};
 
     const vehiclesRaw = await prisma.vehicle.findMany({
       where: {
@@ -404,6 +409,10 @@ router.get('/excel/:type', async (req: AuthRequest, res) => {
       });
     }
   } else if (type === 'historico-placa' && vehicleId) {
+    const vehicle = await prisma.vehicle.findUnique({ where: { id: String(vehicleId) } });
+    if (!vehicle || filterPlatesForRole(req.user?.role, [vehicle]).length === 0) {
+      return res.status(404).json({ error: 'Veículo não encontrado' });
+    }
     const trips = await prisma.trip.findMany({
       where: { vehicleId: String(vehicleId) },
       include: { dealership: true },
@@ -438,6 +447,9 @@ router.get('/pdf/:type', async (req: AuthRequest, res) => {
   if (denySensitiveReport(req, type)) {
     return res.status(403).json({ error: 'Acesso negado a este relatório' });
   }
+  if (!PDF_REPORT_TYPES.has(type)) {
+    return res.status(400).json({ error: 'Este relatório só existe em Excel' });
+  }
   const doc = new PDFDocument({ margin: 40, size: 'A4' });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename=relatorio-${type}.pdf`);
@@ -449,7 +461,7 @@ router.get('/pdf/:type', async (req: AuthRequest, res) => {
   doc.fillColor('#000');
 
   if (type === 'frota' || type === 'disponiveis') {
-    let vehicles = await fleetRows();
+    let vehicles = await fleetRows(req.user?.role);
     if (type === 'disponiveis') vehicles = vehicles.filter((v) => v.status === 'DISPONIVEL');
     doc.fontSize(12).text(type === 'disponiveis' ? 'Veículos Disponíveis' : 'Relatório da Frota');
     doc.moveDown(0.5);
@@ -471,13 +483,10 @@ router.get('/pdf/:type', async (req: AuthRequest, res) => {
         );
     });
   } else if (type === 'viagens' || type === 'diario' || type === 'periodo') {
-    const trips = await tripRows(
-      req.query.from as string | undefined,
-      req.query.to as string | undefined
-    );
+    const trips = await tripRows(req.user?.role, type, req.query.from, req.query.to);
     doc.fontSize(12).text('Relatório de Viagens');
     doc.moveDown(0.5);
-    trips.slice(0, 80).forEach((t) => {
+    trips.forEach((t) => {
       doc
         .fontSize(10)
         .text(
@@ -491,8 +500,6 @@ router.get('/pdf/:type', async (req: AuthRequest, res) => {
     items.forEach((d) => {
       doc.fontSize(10).text(`${d.name} — ${d.city}/${d.state} (${d.avgTravelDays} dias)`);
     });
-  } else {
-    doc.text('Tipo de relatório não suportado neste formato.');
   }
 
   doc.end();

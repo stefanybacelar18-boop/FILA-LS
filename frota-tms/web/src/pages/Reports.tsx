@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, FileSpreadsheet, FileText } from 'lucide-react'
+import { FileSpreadsheet, FileText } from 'lucide-react'
 import { downloadReport } from '../lib/api'
 import { PageHeader, Button, Input, Select, Card } from '../components/ui'
 import { useQuery } from '@tanstack/react-query'
@@ -18,6 +18,8 @@ const reportTypes = [
   { type: 'manutencao', label: 'Placas em manutenção / bloqueio', operacaoOnly: true },
   { type: 'pernoites-lsl', label: 'Pernoites LSL (período folha)', adminOnly: true },
 ] as const
+
+const EXCEL_ONLY: string[] = ['historico-placa', 'manutencao', 'pernoites-lsl']
 
 export function Reports() {
   const [from, setFrom] = useState('')
@@ -107,7 +109,7 @@ export function Reports() {
                   <FileSpreadsheet className="h-4 w-4" />
                   Excel
                 </Button>
-                {r.type !== 'historico-placa' && (
+                {!EXCEL_ONLY.includes(r.type) && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -119,10 +121,6 @@ export function Reports() {
                     PDF
                   </Button>
                 )}
-                <span className="ml-auto inline-flex items-center text-xs text-[var(--color-text-muted)]">
-                  <Download className="mr-1 h-3.5 w-3.5" />
-                  Download
-                </span>
               </div>
             </Card>
           )

@@ -121,8 +121,8 @@ export function DockBoard() {
   )
 
   const checkinUrl = `${window.location.origin}/checkin`
-  const row = 'flex items-start justify-between gap-4 border-b border-[var(--color-border)] px-4 py-3 last:border-0'
-  const actions = 'flex shrink-0 flex-wrap justify-end gap-2'
+  const row = 'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 border-b border-[var(--color-border)] px-4 py-3 last:border-0'
+  const actions = 'flex shrink-0 flex-wrap gap-2 sm:justify-end'
 
   if (isLoading) {
     return (
@@ -157,7 +157,7 @@ export function DockBoard() {
         </p>
       )}
 
-      <div className="grid grid-cols-[1.25fr_1fr] items-start gap-5">
+      <div className="grid items-start gap-5 xl:grid-cols-[1.25fr_1fr]">
         <Section title="Aguardando descarga" count={data.waiting.length}>
           {data.waiting.length === 0 ? (
             <EmptyState title="Ninguém na fila" description="Quem chegar ao pátio aparece aqui." />
