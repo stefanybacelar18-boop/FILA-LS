@@ -254,10 +254,10 @@ export function createPublicDockRouter(io: Server) {
   return router;
 }
 
-/** Painel do operador. Por enquanto só Admin: há nome e telefone de motorista. */
+/** Painel do operador. Admin e Operação. Consulta não entra: há nome e telefone de motorista. */
 export function createDockRouter(io: Server) {
   const router = Router();
-  router.use(authenticate, authorize(Role.ADMIN));
+  router.use(authenticate, authorize(Role.ADMIN, Role.OPERACAO));
 
   router.get('/', async (_req, res) => {
     const [open, finishedToday] = await Promise.all([

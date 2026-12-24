@@ -161,7 +161,7 @@ export default function App() {
               <Route
                 path="docas"
                 element={
-                  <RoleGate roles={['ADMIN']}>
+                  <RoleGate roles={['ADMIN', 'OPERACAO']}>
                     <DockBoard />
                   </RoleGate>
                 }

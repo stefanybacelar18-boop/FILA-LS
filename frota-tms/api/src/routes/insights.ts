@@ -13,6 +13,7 @@ router.use(authenticate);
 router.get('/', async (req: AuthRequest, res) => {
   const role = req.user?.role;
   const isAdmin = role === Role.ADMIN;
+  const seesDock = isAdmin || role === Role.OPERACAO;
   const [trips, routes, vehicles, drivers, dock] = await Promise.all([
     prisma.trip.findMany({
       where: { status: { in: OPEN_TRIP_STATUSES } },
@@ -43,8 +44,8 @@ router.get('/', async (req: AuthRequest, res) => {
       orderBy: { plate: 'asc' },
     }),
     prisma.driver.findMany({ select: { id: true, name: true, matricula: true } }),
-    // A fila tem dados de motoristas de fora: só o Admin.
-    isAdmin
+    // A fila tem dados de motoristas de fora: Consulta não vê.
+    seesDock
       ? prisma.dockEntry.findMany({
           where: { status: { in: OPEN_STATUSES } },
           select: { minuta: true, status: true, dock: true, arrivedAt: true, calledAt: true },
@@ -70,7 +71,7 @@ router.get('/', async (req: AuthRequest, res) => {
     },
     now,
   );
-  res.json({ ...result, dockVisible: isAdmin, generatedAt: now, text: insightsText(result, now, { dock: isAdmin }) });
+  res.json({ ...result, dockVisible: seesDock, generatedAt: now, text: insightsText(result, now, { dock: seesDock }) });
 });
 
 export default router;

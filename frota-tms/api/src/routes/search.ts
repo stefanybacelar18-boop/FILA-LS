@@ -78,7 +78,7 @@ router.get('/', async (req: AuthRequest, res) => {
           take: 8,
         })
       : [],
-    isAdmin
+    isAdmin || role === Role.OPERACAO
       ? prisma.dockEntry.findMany({
           where: {
             OR: [{ minuta: { contains: q } }, { tractorPlate: { contains: q } }, { driverName: { contains: q } }],

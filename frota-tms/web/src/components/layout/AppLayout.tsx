@@ -68,6 +68,7 @@ const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
     primary: [
       { to: '/definir-placas', label: 'Definir placa', icon: Tags },
       { to: '/retornos', label: 'Retornos', icon: RotateCcw },
+      { to: '/docas', label: 'Fila e Docas', icon: Warehouse },
       { to: '/chassi', label: 'Chassi / NF', icon: FileSearch },
       { to: '/hoje', label: 'Hoje', icon: CalendarCheck },
       { to: '/roteiros', label: 'Roteiros', icon: Route },
@@ -92,7 +93,7 @@ const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
 /** Barra de baixo no celular: o que cada perfil mais usa. O resto fica em "Menu". */
 const mobileTabs: Record<Role, string[]> = {
   ADMIN: ['/hoje', '/roteiros', '/retornos', '/docas'],
-  OPERACAO: ['/definir-placas', '/retornos', '/chassi', '/hoje'],
+  OPERACAO: ['/definir-placas', '/retornos', '/docas', '/hoje'],
   CONSULTA: ['/hoje', '/roteiros', '/chassi', '/frota'],
 }
 
