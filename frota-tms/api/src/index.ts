@@ -23,6 +23,7 @@ import justificationsRoutes from './routes/justifications';
 import cargoRoutes from './routes/cargo';
 import evidencesRoutes from './routes/evidences';
 import publicDriverRoutes from './routes/publicDriver';
+import { createDockRouter, createPublicDockRouter } from './routes/dock';
 import { gzipJson } from './middleware/gzip-json';
 import { prisma } from './lib/prisma';
 import { healthPayload, probeDatabase } from './lib/health';
@@ -32,6 +33,7 @@ import {
   ensureDriverMatriculaColumn,
   ensureHotIndexes,
 } from './lib/ensure-indexes';
+import { ensureDockTables } from './lib/ensure-dock-tables';
 import { resolveAuthUserFromToken } from './lib/token';
 import { resolveTravelFromPad } from './utils/geo';
 import { bootstrapReferenceDataIfEmpty, ensureBootstrapUsers, ensureOpsDrivers } from './lib/bootstrap';
@@ -79,6 +81,8 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/public', publicDriverRoutes);
+app.use('/api/public/dock', createPublicDockRouter(io));
+app.use('/api/dock', createDockRouter(io));
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/dealerships', dealershipRoutes);
 app.use('/api/drivers', driverRoutes);
@@ -164,6 +168,7 @@ async function start() {
   await ensureDealershipCalendarTables(prisma);
   await ensureDriverMatriculaColumn(prisma);
   await ensureCargoItemTable(prisma);
+  await ensureDockTables(prisma);
   server.listen(PORT, '0.0.0.0', () => {
   console.log(`FrotaTMS listening on http://0.0.0.0:${PORT}`);
   void ensureBootstrapUsers(prisma)

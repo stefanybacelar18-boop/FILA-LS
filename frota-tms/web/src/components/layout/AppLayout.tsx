@@ -20,6 +20,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   FileSearch,
+  Warehouse,
 } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { useAuthStore } from '../../stores/auth'
@@ -42,6 +43,7 @@ const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
       { to: '/roteiros', label: 'Roteiros', icon: Route },
       { to: '/definir-placas', label: 'Definir placa', icon: Tags },
       { to: '/retornos', label: 'Retornos', icon: RotateCcw },
+      { to: '/docas', label: 'Fila e Docas', icon: Warehouse },
       { to: '/chassi', label: 'Chassi / NF', icon: FileSearch },
       { to: '/justificativas', label: 'Justificativas', icon: ClipboardList },
       { to: '/pernoites', label: 'Pernoites LSL', icon: Moon },

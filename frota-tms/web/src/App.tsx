@@ -31,6 +31,10 @@ import { Justifications } from './pages/Justifications'
 import { MyRoute } from './pages/MyRoute'
 import { ImportChronus } from './pages/ImportChronus'
 import { CargoLookup } from './pages/CargoLookup'
+import { DockBoard } from './pages/DockBoard'
+import { DockCheckin } from './pages/DockCheckin'
+import { DockTrack } from './pages/DockTrack'
+import { DockTv } from './pages/DockTv'
 import { startRenderKeepAlive } from './lib/render-keepalive'
 
 const queryClient = new QueryClient({
@@ -87,6 +91,9 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/meu-roteiro" element={<MyRoute />} />
+            <Route path="/checkin" element={<DockCheckin />} />
+            <Route path="/fila/:token" element={<DockTrack />} />
+            <Route path="/tv" element={<DockTv />} />
             <Route
               element={
                 <AuthGate>
@@ -135,6 +142,14 @@ export default function App() {
                 element={
                   <RoleGate roles={['ADMIN', 'OPERACAO']}>
                     <AssignPlates />
+                  </RoleGate>
+                }
+              />
+              <Route
+                path="docas"
+                element={
+                  <RoleGate roles={['ADMIN']}>
+                    <DockBoard />
                   </RoleGate>
                 }
               />

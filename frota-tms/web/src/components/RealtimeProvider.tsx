@@ -56,16 +56,22 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     }
 
+    const onDock = () => {
+      void queryClient.invalidateQueries({ queryKey: ['dock'] })
+    }
+
     socket.on('fleet:changed', onFleet)
     socket.on('trips:changed', onTrips)
     socket.on('routes:changed', onRoutes)
     socket.on('planning:changed', onPlanning)
+    socket.on('dock:changed', onDock)
 
     return () => {
       socket.off('fleet:changed', onFleet)
       socket.off('trips:changed', onTrips)
       socket.off('routes:changed', onRoutes)
       socket.off('planning:changed', onPlanning)
+      socket.off('dock:changed', onDock)
       disconnectSocket()
     }
   }, [token, queryClient])
