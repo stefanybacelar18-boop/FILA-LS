@@ -8,7 +8,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { isArrivalAfterForecast, isOverdue, vehicleColor, expectedReturnDate } from '../utils/status';
-import { operationalDateKey, operationalTodayKey } from '../utils/timezone';
+import { operationalDateKey, operationalDateRange, operationalTodayKey } from '../utils/timezone';
 import { addDays, differenceInCalendarDays, startOfDay, subDays } from 'date-fns';
 import { paramId } from '../utils/params';
 import {
@@ -401,10 +401,9 @@ export function createTripsRouter(io: Server) {
     if (status) where.status = String(status);
     if (vehicleId) where.vehicleId = String(vehicleId);
     if (dealershipId) where.dealershipId = String(dealershipId);
-    if (from || to) {
-      where.departureAt = {};
-      if (from) (where.departureAt as Record<string, Date>).gte = new Date(String(from));
-      if (to) (where.departureAt as Record<string, Date>).lte = new Date(String(to));
+    const period = operationalDateRange(from, to);
+    if (period) {
+      where.departureAt = period;
     } else if (!status && !vehicleId && !dealershipId) {
       if (String(req.query.all) === 'true') {
         where.OR = [

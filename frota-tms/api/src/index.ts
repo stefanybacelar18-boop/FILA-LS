@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import './lib/runtime-timezone';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -23,6 +24,8 @@ import justificationsRoutes from './routes/justifications';
 import cargoRoutes from './routes/cargo';
 import evidencesRoutes from './routes/evidences';
 import publicDriverRoutes from './routes/publicDriver';
+import insightsRoutes from './routes/insights';
+import { createDockRouter, createPublicDockRouter } from './routes/dock';
 import { gzipJson } from './middleware/gzip-json';
 import { prisma } from './lib/prisma';
 import { healthPayload, probeDatabase } from './lib/health';
@@ -32,6 +35,7 @@ import {
   ensureDriverMatriculaColumn,
   ensureHotIndexes,
 } from './lib/ensure-indexes';
+import { ensureDockTables } from './lib/ensure-dock-tables';
 import { resolveAuthUserFromToken } from './lib/token';
 import { resolveTravelFromPad } from './utils/geo';
 import { bootstrapReferenceDataIfEmpty, ensureBootstrapUsers, ensureOpsDrivers } from './lib/bootstrap';
@@ -39,6 +43,7 @@ import { applyOneOffTripFixes } from './lib/one-off-trip-fixes';
 import { closeOpenTripsAtForecast } from './lib/close-open-trips';
 import { purgeExpiredCargoHistory } from './lib/cargo-lookup';
 import { ensureVehicleOwners } from './lib/vehicle-owner';
+import { escapeHtml } from './utils/html';
 import { captureApiException, initApiMonitoring } from './lib/monitoring';
 
 initApiMonitoring();
@@ -64,6 +69,11 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 app.use(gzipJson);
+// Anexos abrem com ?token=… — não gravar o token de login no log.
+morgan.token('url', (req) => {
+  const url = (req as express.Request).originalUrl || req.url || '';
+  return url.replace(/([?&]token=)[^&]*/gi, '$1***');
+});
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 app.get('/api/health', async (_req, res) => {
@@ -79,12 +89,15 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/public', publicDriverRoutes);
+app.use('/api/public/dock', createPublicDockRouter(io));
+app.use('/api/dock', createDockRouter(io));
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/dealerships', dealershipRoutes);
 app.use('/api/drivers', driverRoutes);
 app.use('/api/routes', createRoutesRouter(io));
 app.use('/api/trips', createTripsRouter(io));
 app.use('/api/planning', createPlanningRouter(io));
+app.use('/api/insights', insightsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/pernoites', pernoitesRoutes);
 app.use('/api/history', historyRoutes);
@@ -124,7 +137,7 @@ if (webDist) {
 /** Fallback legado: se o arquivo sumiu do disco, aponta a mensagem clara */
 app.use('/uploads', (req, res, next) => {
   if (res.headersSent) return next();
-  const rel = req.path.replace(/^\/+/, '');
+  const rel = escapeHtml(req.path.replace(/^\/+/, ''));
   res
     .status(404)
     .type('html')
@@ -164,6 +177,7 @@ async function start() {
   await ensureDealershipCalendarTables(prisma);
   await ensureDriverMatriculaColumn(prisma);
   await ensureCargoItemTable(prisma);
+  await ensureDockTables(prisma);
   server.listen(PORT, '0.0.0.0', () => {
   console.log(`FrotaTMS listening on http://0.0.0.0:${PORT}`);
   void ensureBootstrapUsers(prisma)

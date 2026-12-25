@@ -13,6 +13,7 @@ export const roleLabels: Record<Role, string> = {
   ADMIN: 'Administrador',
   OPERACAO: 'Operação',
   CONSULTA: 'Consulta',
+  EMPILHADOR: 'Empilhador',
 }
 
 export const vehicleTypeLabels: Record<VehicleType, string> = {
@@ -77,6 +78,8 @@ export const searchTypeLabels: Record<string, string> = {
   produto: 'Produto',
   motorista: 'Motorista',
   roteiro: 'Roteiro',
+  carga: 'Chassi',
+  doca: 'Doca',
 }
 
 /** Motivos comuns para a empresa terceira justificar atraso / indisponibilidade */

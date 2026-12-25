@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { timingSafeEqual } from 'crypto';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { clientIp } from '../lib/client-ip';
 import { requireLslDriverPin } from '../lib/driver-pin';
 import {
   DELIVERY_ORDER_WARNING,
@@ -59,9 +60,7 @@ function dateKey(value: Date | string): string {
  * POST { matricula, pin }
  */
 router.post('/meu-roteiro', async (req, res) => {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
-    .split(',')[0]
-    .trim();
+  const ip = clientIp(req.headers, req.socket.remoteAddress);
   if (rateLimited(ip)) {
     return res.status(429).json({ error: 'Muitas tentativas. Aguarde alguns minutos.' });
   }

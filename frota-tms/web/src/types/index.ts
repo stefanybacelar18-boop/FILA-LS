@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'OPERACAO' | 'CONSULTA'
+export type Role = 'ADMIN' | 'OPERACAO' | 'CONSULTA' | 'EMPILHADOR'
 
 export type VehicleType = 'TRUCK' | 'CARRETA'
 
@@ -361,7 +361,7 @@ export interface ReturnsPanel {
 }
 
 export interface SearchResult {
-  type: 'placa' | 'concessionaria' | 'produto' | 'motorista' | 'roteiro'
+  type: 'placa' | 'concessionaria' | 'produto' | 'motorista' | 'roteiro' | 'carga' | 'doca'
   id: string
   title: string
   subtitle: string

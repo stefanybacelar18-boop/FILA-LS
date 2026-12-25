@@ -20,6 +20,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['vehicles-maintenance'] })
       void queryClient.invalidateQueries({ queryKey: ['vehicles-available-for-block'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
       void queryClient.invalidateQueries({ queryKey: ['trips'] })
       void queryClient.invalidateQueries({ queryKey: ['returns'] })
       void queryClient.invalidateQueries({ queryKey: ['plates-board'] })
@@ -30,6 +31,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['trips'] })
       void queryClient.invalidateQueries({ queryKey: ['returns'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
       void queryClient.invalidateQueries({ queryKey: ['history'] })
       void queryClient.invalidateQueries({ queryKey: ['pernoites'] })
       void queryClient.invalidateQueries({ queryKey: ['plates-board'] })
@@ -39,6 +41,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const onRoutes = () => {
       void queryClient.invalidateQueries({ queryKey: ['routes'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
       void queryClient.invalidateQueries({ queryKey: ['plates-board'] })
       void queryClient.invalidateQueries({ queryKey: ['vehicles-availability-summary'] })
       void queryClient.invalidateQueries({ queryKey: ['planning-board'] })
@@ -54,18 +57,26 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['planning-alerts'] })
       void queryClient.invalidateQueries({ queryKey: ['routes'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
+    }
+
+    const onDock = () => {
+      void queryClient.invalidateQueries({ queryKey: ['dock'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
     }
 
     socket.on('fleet:changed', onFleet)
     socket.on('trips:changed', onTrips)
     socket.on('routes:changed', onRoutes)
     socket.on('planning:changed', onPlanning)
+    socket.on('dock:changed', onDock)
 
     return () => {
       socket.off('fleet:changed', onFleet)
       socket.off('trips:changed', onTrips)
       socket.off('routes:changed', onRoutes)
       socket.off('planning:changed', onPlanning)
+      socket.off('dock:changed', onDock)
       disconnectSocket()
     }
   }, [token, queryClient])

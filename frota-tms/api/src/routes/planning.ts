@@ -780,7 +780,7 @@ export function createPlanningRouter(io: Server) {
         semPlacas: semPlacas.length,
         criticas: criticas.length,
         atrasados: atrasados.length,
-        bloqueados: bloqueados.length,
+        bloqueados: visibleBloqueados.length,
         retornosHoje: retornosHoje.length,
         retornosAmanha: retornosAmanha.length,
       },

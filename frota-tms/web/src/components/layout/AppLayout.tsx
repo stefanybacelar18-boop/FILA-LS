@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Truck,
@@ -20,6 +20,11 @@ import {
   ClipboardList,
   LayoutDashboard,
   FileSearch,
+  Warehouse,
+  CalendarCheck,
+  FileBarChart,
+  Menu,
+  X,
 } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { useAuthStore } from '../../stores/auth'
@@ -27,7 +32,8 @@ import { useThemeStore } from '../../stores/theme'
 import { roleLabels } from '../../lib/labels'
 import type { Role } from '../../types'
 import { api } from '../../lib/api'
-import { Button, Input, Modal } from '../ui'
+import { useTableCards } from '../../lib/table-cards'
+import { Button, Input, Modal, Spinner } from '../ui'
 
 interface NavItem {
   to: string
@@ -38,17 +44,20 @@ interface NavItem {
 const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
   ADMIN: {
     primary: [
-      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/hoje', label: 'Hoje', icon: CalendarCheck },
       { to: '/roteiros', label: 'Roteiros', icon: Route },
       { to: '/definir-placas', label: 'Definir placa', icon: Tags },
       { to: '/retornos', label: 'Retornos', icon: RotateCcw },
+      { to: '/docas', label: 'Fila e Docas', icon: Warehouse },
       { to: '/chassi', label: 'Chassi / NF', icon: FileSearch },
       { to: '/justificativas', label: 'Justificativas', icon: ClipboardList },
       { to: '/pernoites', label: 'Pernoites LSL', icon: Moon },
       { to: '/manutencao', label: 'Manutenção', icon: Wrench },
     ],
     secondary: [
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { to: '/historico', label: 'Histórico', icon: History },
+      { to: '/relatorios', label: 'Relatórios', icon: FileBarChart },
       { to: '/frota', label: 'Frota', icon: Truck },
       { to: '/motoristas', label: 'Motoristas', icon: UserRound },
       { to: '/concessionarias', label: 'Concessionárias', icon: Building2 },
@@ -59,7 +68,9 @@ const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
     primary: [
       { to: '/definir-placas', label: 'Definir placa', icon: Tags },
       { to: '/retornos', label: 'Retornos', icon: RotateCcw },
+      { to: '/docas', label: 'Fila e Docas', icon: Warehouse },
       { to: '/chassi', label: 'Chassi / NF', icon: FileSearch },
+      { to: '/hoje', label: 'Hoje', icon: CalendarCheck },
       { to: '/roteiros', label: 'Roteiros', icon: Route },
     ],
     secondary: [
@@ -70,12 +81,25 @@ const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
   },
   CONSULTA: {
     primary: [
+      { to: '/hoje', label: 'Hoje', icon: CalendarCheck },
       { to: '/roteiros', label: 'Roteiros', icon: Route },
       { to: '/chassi', label: 'Chassi / NF', icon: FileSearch },
       { to: '/frota', label: 'Frota', icon: Truck },
     ],
     secondary: [{ to: '/historico', label: 'Histórico', icon: History }, { to: '/pernoites', label: 'Pernoites LSL', icon: Moon }],
   },
+  EMPILHADOR: {
+    primary: [{ to: '/docas', label: 'Fila e Docas', icon: Warehouse }],
+    secondary: [],
+  },
+}
+
+/** Barra de baixo no celular: o que cada perfil mais usa. O resto fica em "Menu". */
+const mobileTabs: Record<Role, string[]> = {
+  ADMIN: ['/hoje', '/roteiros', '/retornos', '/docas'],
+  OPERACAO: ['/definir-placas', '/retornos', '/docas', '/hoje'],
+  CONSULTA: ['/hoje', '/roteiros', '/chassi', '/frota'],
+  EMPILHADOR: ['/docas'],
 }
 
 function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate: () => void }) {
@@ -88,7 +112,7 @@ function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate: () => v
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(
-              'flex items-center gap-2.5 rounded-lg px-3 py-2 text-[0.9375rem] font-medium transition-colors',
+              'flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-base lg:min-h-0 lg:text-[0.9375rem] font-medium transition-colors',
               isActive
                 ? 'bg-white/10 text-white'
                 : 'text-[var(--color-text-sidebar)] hover:bg-white/5 hover:text-white',
@@ -113,6 +137,21 @@ export function AppLayout() {
   const applyTheme = useThemeStore((s) => s.apply)
   const [userMenu, setUserMenu] = useState(false)
   const [q, setQ] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useTableCards(mainRef)
+
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
   const [pwdOpen, setPwdOpen] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -129,8 +168,10 @@ export function AppLayout() {
     return navByRole[user.role]
   }, [user?.role])
 
-  const homePath =
-    user?.role === 'ADMIN' ? '/roteiros' : user?.role === 'OPERACAO' ? '/definir-placas' : '/roteiros'
+  const tabs = useMemo(() => {
+    const all = [...groups.primary, ...groups.secondary]
+    return (user ? mobileTabs[user.role] : []).flatMap((to) => all.find((item) => item.to === to) ?? [])
+  }, [groups, user])
 
   function onSearch(e: FormEvent) {
     e.preventDefault()
@@ -166,22 +207,44 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-screen min-w-[1100px] overflow-hidden">
-      <aside className="flex h-full w-60 shrink-0 flex-col bg-[var(--color-bg-sidebar)] text-[var(--color-text-sidebar)]">
-        <div className="flex h-14 items-center px-5">
-          <Link to={homePath} className="font-display text-lg font-semibold tracking-tight text-white">
+    <div className="flex h-dvh overflow-hidden">
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 h-full w-72 max-w-[85vw] shrink-0 flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:static lg:flex lg:w-60',
+          menuOpen ? 'flex' : 'hidden',
+          'bg-[var(--color-bg-sidebar)] text-[var(--color-text-sidebar)]',
+        )}
+      >
+        <div className="flex h-14 shrink-0 items-center justify-between px-5">
+          <Link to="/" onClick={() => setMenuOpen(false)} className="font-display text-lg font-semibold tracking-tight text-white">
             Frota<span className="text-teal-400">TMS</span>
           </Link>
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            className="-mr-2 p-3 lg:hidden"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <nav className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 pb-4">
-          <NavGroup items={groups.primary} onNavigate={() => undefined} />
+          <NavGroup items={groups.primary} onNavigate={() => setMenuOpen(false)} />
           {groups.secondary.length > 0 && (
             <div>
               <p className="mb-1.5 px-3 text-[0.65rem] font-semibold tracking-wider text-white/30 uppercase">
                 Mais
               </p>
-              <NavGroup items={groups.secondary} onNavigate={() => undefined} />
+              <NavGroup items={groups.secondary} onNavigate={() => setMenuOpen(false)} />
             </div>
           )}
         </nav>
@@ -192,22 +255,27 @@ export function AppLayout() {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="z-20 flex h-14 shrink-0 items-center gap-4 border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6">
-          <form onSubmit={onSearch} className="relative w-80 max-w-full">
+        <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 lg:px-6">
+          {user?.role !== 'EMPILHADOR' && (
+            <form onSubmit={onSearch} role="search" className="relative w-80 min-w-0 flex-1 sm:flex-none">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar…"
+              aria-label="Buscar placa, motorista, roteiro, chassi ou nota"
+              type="search"
+              enterKeyHint="search"
               className="h-9 w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] pr-3 pl-9 text-sm outline-none focus:border-[var(--color-primary)]"
             />
           </form>
+          )}
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-md p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)]"
+              className="hidden rounded-md p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)] sm:block"
               aria-label="Alternar tema"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -219,7 +287,7 @@ export function AppLayout() {
                 onClick={() => setUserMenu((v) => !v)}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-[var(--color-surface-2)]"
               >
-                <span className="font-medium">{user?.name}</span>
+                <span className="max-w-24 truncate font-medium sm:max-w-none">{user?.name}</span>
                 <ChevronDown className="h-4 w-4 text-[var(--color-text-muted)]" />
               </button>
               {userMenu && (
@@ -259,9 +327,48 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-6 xl:p-8">
-          <Outlet />
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6 xl:p-8">
+          <Suspense
+            fallback={
+              <div className="flex justify-center py-16">
+                <Spinner size="lg" />
+              </div>
+            }
+          >
+            {/* O Empilhador só tem a fila; a API recusa o resto. */}
+            {user?.role === 'EMPILHADOR' && pathname !== '/docas' ? <Navigate to="/docas" replace /> : <Outlet />}
+          </Suspense>
         </main>
+
+        <nav
+          aria-label="Atalhos"
+          className="grid shrink-0 auto-cols-fr grid-flow-col border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] pb-[env(safe-area-inset-bottom)] lg:hidden"
+        >
+          {tabs.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-center text-xs font-medium',
+                  isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]',
+                )
+              }
+            >
+              <item.icon className="h-5 w-5" />
+              {item.label}
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+            className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-[var(--color-text-muted)]"
+          >
+            <Menu className="h-5 w-5" />
+            Menu
+          </button>
+        </nav>
       </div>
 
       <Modal open={pwdOpen} onClose={() => setPwdOpen(false)} title="Trocar senha">

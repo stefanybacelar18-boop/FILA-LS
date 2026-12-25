@@ -30,7 +30,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <button
         type="button"
         aria-label="Fechar"
@@ -41,24 +41,24 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
         role="dialog"
         aria-modal
         className={cn(
-          'relative z-10 flex w-full max-h-[min(92vh,880px)] flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-md)]',
+          'relative z-10 flex w-full max-h-[min(92vh,880px)] flex-col overflow-hidden rounded-t-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] pb-[env(safe-area-inset-bottom)] sm:rounded-[var(--radius)] shadow-[var(--shadow-md)]',
           size === 'sm' && 'max-w-md',
           size === 'md' && 'max-w-xl',
           size === 'lg' && 'max-w-3xl',
           size === 'xl' && 'max-w-5xl',
         )}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--color-border)] px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--color-border)] px-4 py-3 sm:px-6 sm:py-4">
           <h2 className="font-display text-lg font-semibold">{title}</h2>
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Fechar">
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5 text-sm">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 text-sm">
           {children}
         </div>
         {footer && (
-          <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-4">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 sm:px-6 sm:py-4">
             {footer}
           </div>
         )}
