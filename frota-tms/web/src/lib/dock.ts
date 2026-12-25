@@ -33,6 +33,11 @@ export interface DockEntry {
   notes: string | null
   status: DockStatus
   priority: boolean
+  /** Prioridade dada pelo sistema: a nota vence amanhã. */
+  autoPriority: boolean
+  motoCount: number | null
+  earliestExpiry: string | null
+  expiryDays: number | null
   dock: string | null
   arrivedAt: string | null
   calledAt: string | null
@@ -145,6 +150,16 @@ export function elapsed(since: string | null, now: number): string {
   if (min < 60) return `${min} min`
   if (min < 24 * 60) return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`
   return `${Math.floor(min / 1440)} d`
+}
+
+export const motosText = (n: number) => `${n} ${n === 1 ? 'moto' : 'motos'}`
+
+export function expiryText(expiry: string | null, days?: number | null): string | null {
+  if (!expiry) return null
+  const date = `NF vence em ${expiry.split('-').reverse().join('/')}`
+  if (days === 0) return `${date} (hoje)`
+  if (days === 1) return `${date} (amanhã)`
+  return days != null && days < 0 ? `NF venceu em ${expiry.split('-').reverse().join('/')}` : date
 }
 
 export function whatsappCallLink(entry: DockEntry): string {

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PublicDriverShell } from '../components/PublicDriverShell'
 import { Button, Spinner } from '../components/ui'
 import { cn } from '../lib/cn'
+import { canNotify, enableNotifications, isIphoneBrowser, positionIfRequired, ringCall } from '../lib/driver-device'
 import { clockTime, dockPublic, PublicApiError, type DriverDockView } from '../lib/dock'
 
 function headline(e: DriverDockView): { big: string; text: string; strong?: boolean } {
@@ -27,6 +28,50 @@ function headline(e: DriverDockView): { big: string; text: string; strong?: bool
   }
 }
 
+/** Liga o aviso com a tela apagada. Quem não puder usar continua vendo a posição aqui. */
+function NotifyMe({ token }: { token: string }) {
+  const [state, setState] = useState<'off' | 'saving' | 'on'>('off')
+  const [error, setError] = useState('')
+  if (!canNotify()) {
+    return isIphoneBrowser() ? (
+      <p className="mt-4 text-sm text-[var(--color-text-muted)]">
+        No iPhone, para ser avisado com a tela apagada: toque em Compartilhar, depois em Adicionar à Tela de Início, e
+        abra por lá.
+      </p>
+    ) : null
+  }
+  if (state === 'on') {
+    return (
+      <p role="status" className="mt-4 font-medium text-[var(--color-primary)]">
+        Avisos ligados. Este celular avisa quando você for chamado.
+      </p>
+    )
+  }
+  async function enable() {
+    setState('saving')
+    setError('')
+    try {
+      await enableNotifications(token)
+      setState('on')
+    } catch (err) {
+      setError((err as Error).message)
+      setState('off')
+    }
+  }
+  return (
+    <div className="mt-4">
+      <Button variant="secondary" size="xl" className="w-full" loading={state === 'saving'} onClick={() => void enable()}>
+        Me avise quando for minha vez
+      </Button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Acompanhamento do motorista. Atualiza sozinho. */
 export function DockTrack() {
   const { token = '' } = useParams()
@@ -44,11 +89,18 @@ export function DockTrack() {
     staleTime: 0,
   })
 
+  const status = data?.status
+  const previous = useRef(status)
+  useEffect(() => {
+    if (status === 'CHAMADO' && previous.current && previous.current !== 'CHAMADO') ringCall()
+    previous.current = status
+  }, [status])
+
   async function arrive() {
     setArriving(true)
     setArriveError('')
     try {
-      qc.setQueryData(key, await dockPublic<DriverDockView>(`/entry/${encodeURIComponent(token)}/chegada`, {}))
+      qc.setQueryData(key, await dockPublic<DriverDockView>(`/entry/${encodeURIComponent(token)}/chegada`, { position: await positionIfRequired() }))
     } catch (err) {
       setArriveError((err as Error).message)
     } finally {
@@ -101,6 +153,8 @@ export function DockTrack() {
           {arriveError && <p role="alert" className="mt-2 text-sm text-[var(--color-danger)]">{arriveError}</p>}
         </div>
       )}
+
+      {['EM_VIAGEM', 'AGUARDANDO', 'AUSENTE'].includes(data.status) && <NotifyMe key={token} token={token} />}
 
       <dl className="mt-6 divide-y divide-[var(--color-border)] text-base">
         {[

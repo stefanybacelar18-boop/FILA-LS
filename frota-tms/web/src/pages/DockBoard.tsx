@@ -1,17 +1,21 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MessageCircle, QrCode, Star, Tv } from 'lucide-react'
+import { History, MessageCircle, QrCode, Settings2, Star, Tv } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import {
   clockTime,
   elapsed,
+  expiryText,
+  motosText,
   whatsappCallLink,
   type DockAction,
   type DockBoardData,
   type DockEntry,
 } from '../lib/dock'
+import { useAuthStore } from '../stores/auth'
 import { Badge, Button, ConfirmModal, EmptyState, Input, Modal, PageHeader, Spinner } from '../components/ui'
 
 function errorText(err: unknown): string {
@@ -35,15 +39,22 @@ function Section({ title, count, children }: { title: string; count: number; chi
 
 function Vehicle({ entry }: { entry: DockEntry }) {
   const plates = [entry.tractorPlate, entry.trailerPlate, entry.trailerPlate2].filter(Boolean).join(' / ')
+  const expiry = expiryText(entry.earliestExpiry, entry.expiryDays)
+  const urgent = entry.expiryDays !== null && entry.expiryDays <= 1
   return (
     <div className="min-w-0">
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-semibold break-words">Minuta {entry.minuta}</span>
-        {entry.priority && <Badge tone="warning">Prioridade</Badge>}
+        {entry.priority && <Badge tone="warning">{entry.autoPriority ? 'Prioridade: vence amanhã' : 'Prioridade'}</Badge>}
         {entry.vehicleType === 'BITREM' && <Badge>Bitrem</Badge>}
         {entry.returnsRacks && <Badge tone="info">Volta com racks</Badge>}
       </p>
       <p className="mt-0.5 text-sm">{plates}</p>
+      {(entry.motoCount || expiry) && (
+        <p className={cn('text-sm font-medium', urgent && 'text-[var(--color-danger)]')}>
+          {[entry.motoCount && motosText(entry.motoCount), expiry].filter(Boolean).join(', ')}
+        </p>
+      )}
       <p className="text-sm break-words text-[var(--color-text-muted)]">
         {entry.driverName}, {entry.carrier}
       </p>
@@ -55,6 +66,8 @@ function Vehicle({ entry }: { entry: DockEntry }) {
 /** Fila e Docas: painel do operador. */
 export function DockBoard() {
   const qc = useQueryClient()
+  const isAdmin = useAuthStore((s) => s.hasRole('ADMIN'))
+  const canSeeHistory = useAuthStore((s) => s.hasRole('ADMIN', 'OPERACAO'))
   const [now, setNow] = useState(() => Date.now())
   const [calling, setCalling] = useState<DockEntry | null>(null)
   const [dock, setDock] = useState('')
@@ -121,6 +134,8 @@ export function DockBoard() {
   )
 
   const checkinUrl = `${window.location.origin}/checkin`
+  const linkButton =
+    'inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-sm font-medium hover:bg-[var(--color-surface-2)]'
   const row = 'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 border-b border-[var(--color-border)] px-4 py-3 last:border-0'
   const actions = 'flex shrink-0 flex-wrap gap-2 sm:justify-end'
 
@@ -147,6 +162,18 @@ export function DockBoard() {
               <Tv className="h-4 w-4" />
               Abrir TV
             </Button>
+            {canSeeHistory && (
+              <Link to="/docas/historico" className={linkButton}>
+                <History className="h-4 w-4" />
+                Histórico
+              </Link>
+            )}
+            {isAdmin && (
+              <Link to="/docas/ajustes" className={linkButton}>
+                <Settings2 className="h-4 w-4" />
+                Minutas e pátio
+              </Link>
+            )}
           </>
         }
       />

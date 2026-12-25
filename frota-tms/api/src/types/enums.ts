@@ -4,6 +4,8 @@ export const Role = {
   ADMIN: 'ADMIN',
   OPERACAO: 'OPERACAO',
   CONSULTA: 'CONSULTA',
+  /** Só a Fila e Docas (ver lib/role-scope.ts). */
+  EMPILHADOR: 'EMPILHADOR',
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 

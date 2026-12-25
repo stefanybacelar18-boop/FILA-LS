@@ -95,7 +95,7 @@ const createUserSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(6),
-  role: z.enum([Role.ADMIN, Role.OPERACAO, Role.CONSULTA]),
+  role: z.enum([Role.ADMIN, Role.OPERACAO, Role.CONSULTA, Role.EMPILHADOR]),
 });
 
 router.get('/users', authenticate, authorize(Role.ADMIN), async (_req, res) => {
@@ -130,7 +130,7 @@ router.post('/users', authenticate, authorize(Role.ADMIN), async (req: AuthReque
 
 const updateUserSchema = z.object({
   name: z.string().min(2).optional(),
-  role: z.enum([Role.ADMIN, Role.OPERACAO, Role.CONSULTA]).optional(),
+  role: z.enum([Role.ADMIN, Role.OPERACAO, Role.CONSULTA, Role.EMPILHADOR]).optional(),
   active: z.boolean().optional(),
   password: z.string().min(6).optional(),
 });

@@ -14,6 +14,8 @@ import { startRenderKeepAlive } from './lib/render-keepalive'
 function page<M extends Record<K, ComponentType>, K extends string>(load: () => Promise<M>, name: K) {
   return lazy(async () => ({ default: (await load())[name] }))
 }
+const DockHistory = page(() => import('./pages/DockHistory'), 'DockHistory')
+const DockSettings = page(() => import('./pages/DockSettings'), 'DockSettings')
 const Today = page(() => import('./pages/Today'), 'Today')
 const Login = page(() => import('./pages/Login'), 'Login')
 const Dashboard = page(() => import('./pages/Dashboard'), 'Dashboard')
@@ -82,6 +84,7 @@ function RoleGate({ roles, children }: { roles: Role[]; children: ReactNode }) {
 
 function HomeRedirect() {
   const role = useAuthStore((s) => s.user?.role)
+  if (role === 'EMPILHADOR') return <Navigate to="/docas" replace />
   if (role === 'OPERACAO') return <Navigate to="/definir-placas" replace />
   return <Navigate to="/hoje" replace />
 }
@@ -161,8 +164,24 @@ export default function App() {
               <Route
                 path="docas"
                 element={
-                  <RoleGate roles={['ADMIN', 'OPERACAO']}>
+                  <RoleGate roles={['ADMIN', 'OPERACAO', 'EMPILHADOR']}>
                     <DockBoard />
+                  </RoleGate>
+                }
+              />
+              <Route
+                path="docas/historico"
+                element={
+                  <RoleGate roles={['ADMIN', 'OPERACAO']}>
+                    <DockHistory />
+                  </RoleGate>
+                }
+              />
+              <Route
+                path="docas/ajustes"
+                element={
+                  <RoleGate roles={['ADMIN']}>
+                    <DockSettings />
                   </RoleGate>
                 }
               />

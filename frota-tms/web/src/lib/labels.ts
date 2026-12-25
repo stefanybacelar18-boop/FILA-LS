@@ -13,6 +13,7 @@ export const roleLabels: Record<Role, string> = {
   ADMIN: 'Administrador',
   OPERACAO: 'Operação',
   CONSULTA: 'Consulta',
+  EMPILHADOR: 'Empilhador',
 }
 
 export const vehicleTypeLabels: Record<VehicleType, string> = {

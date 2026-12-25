@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import type { AuthRequest } from '../middleware/auth';
 import { resolveAuthUserFromToken } from '../lib/token';
 import { filterTripsForRole } from '../data/operatorVisibility';
+import { Role } from '../types/enums';
 import { escapeHtml } from '../utils/html';
 import { paramId } from '../utils/params';
 
@@ -39,7 +40,7 @@ router.get('/:id', async (req: AuthRequest, res) => {
   const evidence = await prisma.tripEvidence.findUnique({ where: { id: paramId(req) },
     include: { trip: { select: { driverName: true, vehicle: { select: { plate: true, owner: true } } } } },
   });
-  if (!evidence || filterTripsForRole(user.role, [evidence.trip]).length === 0) return sendMissing(res, paramId(req));
+  if (!evidence || user.role === Role.EMPILHADOR || filterTripsForRole(user.role, [evidence.trip]).length === 0) return sendMissing(res, paramId(req));
 
   let buffer: Buffer | null = evidence.content ? Buffer.from(evidence.content) : null;
   if (!buffer || buffer.length === 0) {

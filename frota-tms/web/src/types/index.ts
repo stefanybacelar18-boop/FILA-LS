@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'OPERACAO' | 'CONSULTA'
+export type Role = 'ADMIN' | 'OPERACAO' | 'CONSULTA' | 'EMPILHADOR'
 
 export type VehicleType = 'TRUCK' | 'CARRETA'
 

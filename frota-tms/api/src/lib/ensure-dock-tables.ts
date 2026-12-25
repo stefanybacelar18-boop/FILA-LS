@@ -21,6 +21,7 @@ export const DOCK_SQL = [
     "notes" TEXT,
     "status" TEXT NOT NULL DEFAULT 'EM_VIAGEM',
     "priority" BOOLEAN NOT NULL DEFAULT false,
+    "priorityOff" BOOLEAN NOT NULL DEFAULT false,
     "dock" TEXT,
     "arrivedAt" TIMESTAMP(3),
     "calledAt" TIMESTAMP(3),
@@ -46,10 +47,35 @@ export const DOCK_SQL = [
   'CREATE INDEX IF NOT EXISTS "DockEntry_tractorPlate_idx" ON "DockEntry"("tractorPlate")',
   'CREATE INDEX IF NOT EXISTS "DockEntry_finishedAt_idx" ON "DockEntry"("finishedAt")',
   'CREATE INDEX IF NOT EXISTS "DockEvent_entryId_idx" ON "DockEvent"("entryId")',
+  `CREATE TABLE IF NOT EXISTS "DockMinuta" (
+    "minuta" TEXT NOT NULL PRIMARY KEY,
+    "motoCount" INTEGER NOT NULL DEFAULT 0,
+    "earliestExpiry" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "DockSetting" (
+    "key" TEXT NOT NULL PRIMARY KEY,
+    "value" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "DockPush" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "endpoint" TEXT NOT NULL,
+    "p256dh" TEXT NOT NULL,
+    "auth" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "entryId" TEXT NOT NULL,
+    CONSTRAINT "DockPush_entryId_fkey" FOREIGN KEY ("entryId") REFERENCES "DockEntry" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "DockPush_entryId_endpoint_key" ON "DockPush"("entryId", "endpoint")`,
   // No Supabase, tabela em "public" sem RLS fica aberta pela API pública do projeto.
   // Aqui há nome e telefone de motorista. O FrotaTMS conecta como dono e não é afetado.
   'ALTER TABLE "DockEntry" ENABLE ROW LEVEL SECURITY',
   'ALTER TABLE "DockEvent" ENABLE ROW LEVEL SECURITY',
+  'ALTER TABLE "DockMinuta" ENABLE ROW LEVEL SECURITY',
+  'ALTER TABLE "DockSetting" ENABLE ROW LEVEL SECURITY',
+  'ALTER TABLE "DockPush" ENABLE ROW LEVEL SECURITY',
 ];
 
 /** Uma falha aqui não derruba o FrotaTMS: só a Fila e Docas fica fora. */

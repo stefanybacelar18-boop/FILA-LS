@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Truck,
@@ -88,6 +88,10 @@ const navByRole: Record<Role, { primary: NavItem[]; secondary: NavItem[] }> = {
     ],
     secondary: [{ to: '/historico', label: 'Histórico', icon: History }, { to: '/pernoites', label: 'Pernoites LSL', icon: Moon }],
   },
+  EMPILHADOR: {
+    primary: [{ to: '/docas', label: 'Fila e Docas', icon: Warehouse }],
+    secondary: [],
+  },
 }
 
 /** Barra de baixo no celular: o que cada perfil mais usa. O resto fica em "Menu". */
@@ -95,6 +99,7 @@ const mobileTabs: Record<Role, string[]> = {
   ADMIN: ['/hoje', '/roteiros', '/retornos', '/docas'],
   OPERACAO: ['/definir-placas', '/retornos', '/docas', '/hoje'],
   CONSULTA: ['/hoje', '/roteiros', '/chassi', '/frota'],
+  EMPILHADOR: ['/docas'],
 }
 
 function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate: () => void }) {
@@ -251,7 +256,8 @@ export function AppLayout() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 lg:px-6">
-          <form onSubmit={onSearch} role="search" className="relative w-80 min-w-0 flex-1 sm:flex-none">
+          {user?.role !== 'EMPILHADOR' && (
+            <form onSubmit={onSearch} role="search" className="relative w-80 min-w-0 flex-1 sm:flex-none">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
               value={q}
@@ -263,6 +269,7 @@ export function AppLayout() {
               className="h-9 w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] pr-3 pl-9 text-sm outline-none focus:border-[var(--color-primary)]"
             />
           </form>
+          )}
 
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <button
@@ -328,7 +335,8 @@ export function AppLayout() {
               </div>
             }
           >
-            <Outlet />
+            {/* O Empilhador só tem a fila; a API recusa o resto. */}
+            {user?.role === 'EMPILHADOR' && pathname !== '/docas' ? <Navigate to="/docas" replace /> : <Outlet />}
           </Suspense>
         </main>
 

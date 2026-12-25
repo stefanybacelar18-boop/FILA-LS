@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { PublicDriverShell } from '../components/PublicDriverShell'
 import { Button, Input, Select, Textarea } from '../components/ui'
 import { cn } from '../lib/cn'
+import { positionIfRequired } from '../lib/driver-device'
 import { dockPublic, savedDockToken, saveDockToken, type DriverDockView } from '../lib/dock'
 
 const field = 'h-12 w-full text-base'
@@ -98,8 +99,10 @@ export function DockCheckin() {
     if (!where) return setError('Diga se você já está no pátio ou ainda em viagem.')
     if (!racks) return setError('Diga se vai voltar com racks vazios.')
     void run(async () => {
+      const position = where === 'patio' ? await positionIfRequired() : undefined
       const entry = await dockPublic<DriverDockView>('/checkin', {
         ...form,
+        position,
         returnsRacks: racks === 'sim',
         inYard: where === 'patio',
       })

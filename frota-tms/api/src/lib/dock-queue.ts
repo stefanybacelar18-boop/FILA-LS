@@ -73,11 +73,22 @@ export function patchForAction(action: DockAction, now: Date, dock?: string | nu
   }
 }
 
-type Ordered = { id: string; status: string; priority: boolean; arrivedAt: Date | null; createdAt: Date };
+type Ordered = {
+  id: string;
+  status: string;
+  priority: boolean;
+  arrivedAt: Date | null;
+  createdAt: Date;
+  /** Menor vencimento da minuta (AAAA-MM-DD), quando importada. */
+  earliestExpiry?: string | null;
+};
 
-/** Prioridade primeiro; depois, ordem de chegada no pátio. */
+/** Prioridade, depois vencimento mais próximo, depois chegada no pátio. Sem vencimento vai depois. */
 export function compareQueue(a: Ordered, b: Ordered): number {
   if (a.priority !== b.priority) return a.priority ? -1 : 1;
+  const ea = a.earliestExpiry ?? '9999-12-31';
+  const eb = b.earliestExpiry ?? '9999-12-31';
+  if (ea !== eb) return ea < eb ? -1 : 1;
   const ta = (a.arrivedAt ?? a.createdAt).getTime();
   const tb = (b.arrivedAt ?? b.createdAt).getTime();
   return ta - tb || a.id.localeCompare(b.id);

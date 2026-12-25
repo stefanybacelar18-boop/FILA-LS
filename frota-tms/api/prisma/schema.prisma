@@ -402,6 +402,8 @@ model DockEntry {
   notes           String?
   status          String    @default("EM_VIAGEM")
   priority        Boolean   @default(false)
+  // Admin tirou a prioridade automática de vencimento desta minuta.
+  priorityOff     Boolean   @default(false)
   dock            String?
   arrivedAt       DateTime?
   calledAt        DateTime?
@@ -411,6 +413,7 @@ model DockEntry {
   updatedAt       DateTime  @updatedAt
 
   events DockEvent[]
+  pushes DockPush[]
 
   @@index([status])
   @@index([tractorPlate])
@@ -432,4 +435,34 @@ model DockEvent {
   entry   DockEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
 
   @@index([entryId])
+}
+
+// Dados da minuta importados da planilha (ConsultaGeralMotos). Chave = número normalizado.
+model DockMinuta {
+  minuta         String   @id
+  motoCount      Int      @default(0)
+  earliestExpiry String? // AAAA-MM-DD: data civil, sem fuso
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// Ajustes da Fila e Docas (cerca do pátio e chaves de notificação), em JSON.
+model DockSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// Aparelho do motorista que aceitou receber avisos deste check-in.
+model DockPush {
+  id        String   @id @default(cuid())
+  endpoint  String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  entryId String
+  entry   DockEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@unique([entryId, endpoint])
 }

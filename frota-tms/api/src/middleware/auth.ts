@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { Role } from '../types/enums';
+import { roleCanReach } from '../lib/role-scope';
 import { getJwtSecret, resolveAuthUserFromToken, type AuthUser } from '../lib/token';
 
 export type { AuthUser };
@@ -26,6 +27,9 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
   const user = await resolveAuthUserFromToken(header.slice(7));
   if (!user) {
     return res.status(401).json({ error: 'Token inválido, expirado ou usuário inativo' });
+  }
+  if (!roleCanReach(user.role, req.originalUrl)) {
+    return res.status(403).json({ error: 'Sem permissão para esta área' });
   }
   req.user = user;
   next();
